@@ -1,9 +1,7 @@
 name: Daily Morning Finance Briefing
 
 on:
-  schedule:
-    - cron: "0 16 * * *"
-  workflow_dispatch: {}
+   workflow_dispatch: {}
 
 jobs:
   run-briefing:
