@@ -15,7 +15,6 @@ GEMINI_API_KEY = os.environ["GEMINI_API_KEY"]
 BOT_TOKEN = os.environ["TG_BOT_TOKEN"]
 CHAT_ID = os.environ["TG_CHAT_ID"]
 
-# 擴大搜尋範圍與關鍵字，確保能抓到足夠的新聞
 US_RSS_FEEDS = [
     "https://feeds.finance.yahoo.com/rss/2.0/headline?s=^GSPC,^IXIC,NVDA,TSLA,AAPL,MSFT,AVGO,MU,MRVL,AMD&region=US&lang=en-US",
 ]
@@ -176,4 +175,38 @@ async def text_to_speech(text: str, mp3_path: str = "briefing.mp3") -> None:
 
 def send_telegram(text: str, mp3_path: str = "briefing.mp3") -> None:
     log("開始推播至 Telegram...")
-    base = f"
+    base = f"https://api.telegram.org/bot{BOT_TOKEN}"
+    requests.post(
+        f"{base}/sendMessage",
+        data={"chat_id": CHAT_ID, "text": text[:4000]},
+        timeout=30,
+    ).raise_for_status()
+    log("文字訊息已送出。")
+
+    with open(mp3_path, "rb") as audio:
+        requests.post(
+            f"{base}/sendVoice",
+            data={"chat_id": CHAT_ID},
+            files={"voice": ("briefing.mp3", audio, "audio/mpeg")},
+            timeout=60,
+        ).raise_for_status()
+    log("語音訊息已送出！")
+
+
+def main() -> None:
+    now_tw = datetime.now(ZoneInfo("Asia/Taipei"))
+    if now_tw.weekday() == 6:
+        log("今天是星期日，依設定不發送晨報，流程結束。")
+        return
+
+    news_digest = fetch_balanced_headlines()
+    print("=== FETCHED NEWS DIGEST ===", flush=True)
+    print(news_digest, flush=True)
+    script = generate_script(news_digest, now_tw)
+    asyncio.run(text_to_speech(script))
+    send_telegram(script)
+    log("全部流程順利完成！")
+
+
+if __name__ == "__main__":
+    main()
